@@ -372,6 +372,25 @@ Defines the priority of the internal ThreadX system timer thread. The default va
 
 Defines the stack size (in bytes) of the internal ThreadX system timer thread. This thread processes all thread sleep requests as well as all service call timeouts. In addition, all application timer callback routines are invoked from this context. The default value is port-specific and is found in *_tx_port.h_*.
 
+[[safety-critical-configuration]]
+=== Safety-critical configuration
+
+*TX_SAFETY_CRITICAL_BUILD_CHECK*
+
+Checks build options in `tx_api.h`. For example, `TX_MAX_PRIORITIES` must be a multiple of 32 and service-call error checking must be enabled.
+
+*TX_SAFETY_CRITICAL_EXCEPTION_ENABLE*
+
+Enables the `TX_SAFETY_CRITICAL_EXCEPTION` hook in ThreadX and ThreadX SMP. In the single-core kernel, timer-thread creation failure invokes this hook. The default handler loops indefinitely. To supply an application handler, define `TX_SAFETY_CRITICAL_EXCEPTION_HANDLER` in the library configuration as the definition of `_tx_safety_critical_exception_handler(CHAR *file_name, INT line_number, UINT status)`.
+
+*TX_SAFETY_CRITICAL*
+
+Enables both build checks and exception calls. The build checks allow `TX_ENABLE_STACK_CHECKING`, `TX_ENABLE_EVENT_TRACE`, and `TX_DISABLE_NOTIFY_CALLBACKS`. Earlier releases rejected these options when `TX_SAFETY_CRITICAL` was defined.
+
+The legacy flag also retains the exceptions for unexpected returns from the scheduler and thread entry routines. A separately linked module built with the legacy flag must define `_tx_safety_critical_exception_handler` in its own image or override `TX_SAFETY_CRITICAL_EXCEPTION` in the module build.
+
+Use the options specified for the exact release, port, and configuration in the applicable certification documentation.
+
 == ThreadX Version ID
 
 The programmer can obtain the ThreadX version from examination of the *_tx_port.h_* file. In addition, this file also contains a version history of the corresponding port. Application software can obtain the ThreadX version by examining the global string *_tx_version_id*.
