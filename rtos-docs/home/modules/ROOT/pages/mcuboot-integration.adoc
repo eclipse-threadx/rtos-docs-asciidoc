@@ -33,7 +33,7 @@ MCUboot's link:https://docs.mcuboot.com/design.html#image-swap-no-scratch[design
 
 == Reference flash layout
 
-The reference board is the STM32F429ZI-Nucleo, with 2 MB of internal flash at `0x08000000`. Sectors 0 to 3 are 16 KB, sector 4 is 64 KB, and the rest are 128 KB. Swap using move requires every sector in a slot to have the same size, so both slots sit in 128 KB sectors.
+The reference board is the STM32F429ZI-Nucleo, with 2 MB of internal flash at `0x08000000`. In the first flash bank, sectors 0 to 3 are 16 KB, sector 4 is 64 KB, and sectors 5 to 11 are 128 KB. Swap using move requires every sector in a slot to have the same size, so both slots sit in 128 KB sectors in that bank.
 
 [cols="2,2,1,2,2"]
 |===
@@ -173,6 +173,7 @@ VOID app_confirm_thread_entry(ULONG input)
     if (app_self_test() != TX_SUCCESS)
     {
         app_reset();
+        return;
     }
 
     if (boot_set_confirmed_multi(0) != 0)
@@ -186,10 +187,10 @@ VOID app_confirm_thread_entry(ULONG input)
 
 === Staging an update
 
-The function below writes a signed image received by the application, for example over NetX Duo, into the secondary slot and requests a test swap. It checks everything it can before erasing anything:
+The function below writes a signed image received by the application, for example over NetX Duo, into the secondary slot and requests a test swap. It checks three conditions before erasing the slot.
 
-* The running image must be confirmed. An unconfirmed image has `magic` set to `BOOT_MAGIC_GOOD` and `image_ok` unset in the primary slot trailer.
-* The buffer must start with an MCUboot image header, and the header must not describe more data than the buffer holds.
+* The primary slot must have confirmation recorded or an erased trailer, as with an initial image programmed directly. Staging is refused when the trailer indicates a test boot or contains unexpected values.
+* The buffer must start with a 512-byte MCUboot image header. The declared payload and protected TLV area must fit in the buffer and leave room for the regular TLV header.
 * The image must not be larger than the maximum image size for the layout.
 
 It erases the whole secondary slot, so no trailer from an earlier swap is left behind. It writes the image in multiples of the flash write alignment and pads the last block with the erased value, because signed images are not usually a multiple of 8 bytes long. It requests the swap only after the whole image is written.
@@ -208,6 +209,7 @@ It erases the whole secondary slot, so no trailer from an earlier swap is left b
 #define APP_SECTOR_SIZE      0x20000UL
 #define APP_MAX_IMG_SECTORS  128UL
 #define APP_FLASH_ALIGN      8UL
+#define APP_HEADER_SIZE      0x200U
 
 #define APP_TRAILER_SIZE \
     (APP_MAX_IMG_SECTORS * 3UL * APP_FLASH_ALIGN + 4UL * APP_FLASH_ALIGN + 16UL)
@@ -235,7 +237,8 @@ static int app_running_image_is_confirmed(void)
         return -1;
     }
 
-    return !(state.magic == BOOT_MAGIC_GOOD && state.image_ok == BOOT_FLAG_UNSET);
+    return (state.magic == BOOT_MAGIC_GOOD && state.image_ok == BOOT_FLAG_SET) ||
+           (state.magic == BOOT_MAGIC_UNSET && state.image_ok == BOOT_FLAG_UNSET);
 }
 
 static app_update_status_t app_stage_update(const uint8_t *image, uint32_t size, int permanent)
@@ -266,7 +269,9 @@ static app_update_status_t app_stage_update(const uint8_t *image, uint32_t size,
 
     memcpy(&hdr, image, sizeof(hdr));
     if (hdr.ih_magic != IMAGE_MAGIC ||
-        (uint64_t)hdr.ih_hdr_size + hdr.ih_img_size + sizeof(struct image_tlv_info) > size)
+        hdr.ih_hdr_size != APP_HEADER_SIZE ||
+        (uint64_t)hdr.ih_hdr_size + hdr.ih_img_size + hdr.ih_protect_tlv_size +
+        sizeof(struct image_tlv_info) > size)
     {
         return APP_UPDATE_BAD_IMAGE;
     }
@@ -311,7 +316,7 @@ static app_update_status_t app_stage_update(const uint8_t *image, uint32_t size,
 }
 ----
 
-The application cannot check the signature, because only the bootloader holds the key. An image with a bad signature is staged normally; at the next reset MCUboot rejects it and keeps running the current image.
+This example delegates signature verification to MCUboot. If an image with a bad signature passes the staging checks, MCUboot rejects it at the next reset and keeps running the current image.
 
 `APP_TRAILER_SIZE` repeats MCUboot's trailer calculation for swap using move without encrypted images. If the layout, the write alignment, `MCUBOOT_MAX_IMG_SECTORS`, or the upgrade mode changes, these values must be updated with it.
 
