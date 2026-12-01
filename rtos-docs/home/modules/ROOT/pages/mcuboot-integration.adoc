@@ -1,0 +1,338 @@
+////
+
+ Copyright (c) 2026-present Eclipse ThreadX contributors
+
+ This program and the accompanying materials are made available
+ under the terms of the MIT license which is available at
+ https://opensource.org/license/mit.
+
+ SPDX-License-Identifier: MIT
+
+ Contributors:
+     * Dev10-sys - Initial AsciiDoc version.
+
+////
+
+= MCUboot Integration
+:description: How a ThreadX application is laid out, signed, staged, confirmed, and rolled back with the proposed MCUboot ThreadX port.
+
+MCUboot is a secure bootloader for 32-bit microcontrollers. It verifies a signed image before running it and can swap in a new image from a second flash slot, keeping the previous one for rollback. This page describes how a ThreadX application works with the ThreadX boot target proposed for MCUboot: the flash layout, how images are signed, how the application stages an update, and how it confirms or rolls back.
+
+[IMPORTANT]
+====
+The ThreadX port is proposed in link:https://github.com/mcu-tools/mcuboot/pull/2925[mcu-tools/mcuboot#2925] and has not been merged. This page follows that proposal at commit `aafca31`; names, defaults, and the layout may change before it lands. The work is tracked in link:https://github.com/eclipse-threadx/threadx/issues/778[eclipse-threadx/threadx#778].
+
+The flash backend in the proposal keeps the flash contents in RAM, so it runs on a host and not on a board. A target needs its own flash backend that reads, writes, and erases the internal flash. Everything below has been exercised on a host build against that RAM backend only. None of it has been validated on an STM32F429ZI or any other board.
+====
+
+== Upgrade mode
+
+The proposed port builds MCUboot with `MCUBOOT_SWAP_USING_MOVE`. An update is copied into the secondary slot, and on the next reset MCUboot first moves every sector of the primary slot up by one sector, then swaps the two images sector by sector. No scratch area is used. The swap progress is recorded in the image trailer, so a reset in the middle of a swap resumes where it stopped.
+
+MCUboot's link:https://docs.mcuboot.com/design.html#image-swap-no-scratch[design document] recommends swap using offset over swap using move for new products. This page follows the configuration in the proposal.
+
+== Reference flash layout
+
+The reference board is the STM32F429ZI-Nucleo, with 2 MB of internal flash at `0x08000000`. In the first flash bank, sectors 0 to 3 are 16 KB, sector 4 is 64 KB, and sectors 5 to 11 are 128 KB. Swap using move requires every sector in a slot to have the same size, so both slots sit in 128 KB sectors in that bank.
+
+[cols="2,2,1,2,2"]
+|===
+| Area | Flash area ID | Offset | Size | Address range
+
+| Bootloader
+| `FLASH_AREA_BOOTLOADER` (0)
+| `0x00000`
+| 128 KB, sectors 0-4
+| `0x08000000`-`0x0801FFFF`
+
+| Primary slot
+| `FLASH_AREA_PRIMARY_ID` (1)
+| `0x20000`
+| 384 KB, sectors 5-7
+| `0x08020000`-`0x0807FFFF`
+
+| Secondary slot
+| `FLASH_AREA_SECONDARY_ID` (2)
+| `0x80000`
+| 384 KB, sectors 8-10
+| `0x08080000`-`0x080DFFFF`
+
+| Application data
+| none
+| `0xE0000`
+| 1152 KB
+| `0x080E0000`-`0x081FFFFF`
+|===
+
+The identifiers come from `boot/threadx/include/sysflash/sysflash.h` in the proposal. `FLASH_AREA_IMAGE_PRIMARY(0)` and `FLASH_AREA_IMAGE_SECONDARY(0)` expand to the same two IDs.
+
+Writes are 8-byte aligned (`MCUBOOT_BOOT_MAX_ALIGN` is 8), erased flash reads as `0xFF`, and `MCUBOOT_MAX_IMG_SECTORS` is 128.
+
+=== Image trailer
+
+Each slot ends with an image trailer that holds the swap status, the swap size, the swap type, the `copy_done` and `image_ok` flags, and a 16-byte magic. With swap using move, the swap status takes three write-sized entries per sector. For this configuration the trailer is:
+
+----
+128 sectors x 3 x 8 bytes   = 3072 bytes  swap status
+4 x 8 bytes                 =   32 bytes  swap size, swap type, copy_done, image_ok
+16 bytes                    =   16 bytes  magic
+                              ----------
+                              3120 bytes  (0xC30)
+----
+
+The trailer is erased and written with the rest of its sector, so it reserves the whole last sector of each slot. The application must never place code or data there.
+
+=== Maximum signed image size
+
+Swap using move needs one free sector in the primary slot to move the image up, in addition to the sectors the trailer uses. MCUboot refuses to start a swap if the image would not fit:
+
+----
+maximum image size = (N - 1) x sector size - trailer sectors size
+                   = (3 - 1) x 128 KB - 128 KB
+                   = 128 KB (0x20000)
+----
+
+`N` is the number of sectors in the primary slot. The limit covers the whole signed image: the 512-byte header, the application binary, and the TLV area that holds the hash and signature. In this layout only one of the three sectors of each slot holds the image. An image that is one byte over the limit is not swapped; MCUboot keeps running the current image. To raise the limit, add sectors to both slots.
+
+=== Application link address
+
+MCUboot places a 512-byte image header in front of the application, so the application is linked to run at `0x08020200`, the start of the primary slot plus the header. Its flash region must not extend past the maximum image size, less the header and the TLV area.
+
+The bootloader sets `VTOR` to the start of the application's vector table, then loads the stack pointer and jumps to the reset handler from the first two words of that table. On Cortex-M4 the vector table must be aligned to its size rounded up to a power of two. The STM32F429 has 91 interrupts, so its 107-entry table needs 512-byte alignment, which `0x08020200` meets. If the header size changes, keep the application start aligned the same way.
+
+== Signing keys
+
+The bootloader holds the public key and the build machine holds the private key. The proposed CMake build runs `imgtool getpub` on the key file given in `mcuboot_sign_key_file` and compiles the resulting public key into the bootloader. If no key file is given, the build uses `root-ec-p256.pem` from the MCUboot repository.
+
+WARNING: `root-ec-p256.pem` is public. Anyone can sign images with it. Use it only for development, and generate a separate key for any device that leaves your desk.
+
+Generate an ECDSA P-256 key pair and build the bootloader with it, from the root of the MCUboot repository:
+
+[source,shell]
+----
+python scripts/imgtool.py keygen -k app-signing-key.pem -t ecdsa-p256
+cmake -B build -S boot/threadx -G Ninja -Dmcuboot_sign_key_file=$PWD/app-signing-key.pem
+cmake --build build
+----
+
+Pass `mcuboot_sign_key_file` as an absolute path. With a relative path, CMake configures, but the build stops because the key file is looked up relative to the build directory.
+
+Every image must be signed with the private half of the same key. MCUboot rejects an image signed with any other key, both when it validates the primary slot at boot and when it checks an update in the secondary slot.
+
+== Signing an image
+
+Sign the raw application binary with `imgtool`, using the values from the layout above:
+
+[source,shell]
+----
+python scripts/imgtool.py sign \
+    --key app-signing-key.pem \
+    --header-size 0x200 --pad-header \
+    --align 8 --max-sectors 128 \
+    --slot-size 0x20000 \
+    --version 1.1.0 \
+    threadx_app.bin threadx_app_signed.bin
+----
+
+`--slot-size` is set to the 128 KB maximum image size, not to the 384 KB slot, because `imgtool` does not know about the extra sector swap using move needs. `imgtool` also subtracts the trailer size from `--slot-size`, so it refuses images larger than `0x20000 - 0xC30` bytes. That is 3120 bytes below what MCUboot accepts, and it means any image `imgtool` signs with these options fits.
+
+`--max-sectors` and `--align` must match `MCUBOOT_MAX_IMG_SECTORS` and the flash write alignment, otherwise `imgtool` computes a different trailer size.
+
+Do not pass `--pad` for an update image. Padding writes a trailer into the image file, and the application below writes its own trailer when it requests the update.
+
+== Update flow
+
+An update goes through these states:
+
+. The application runs a confirmed image. The secondary slot holds nothing that is needed.
+. The application validates a new signed image, erases the secondary slot, writes the image, and calls `boot_set_pending_multi(0, 0)` to request a test swap.
+. On the next reset, MCUboot verifies the new image, swaps it into the primary slot, and runs it. The previous image is now in the secondary slot, and the new one is not yet confirmed.
+. The new image runs its own checks. If they pass, it calls `boot_set_confirmed_multi(0)` and the update is complete.
+. If the new image resets before confirming, MCUboot swaps the previous image back and runs it.
+
+During steps 3 and 4, the secondary slot holds the only copy of the previous image. If the application erases or overwrites the slot in that state, a rollback is no longer possible: the unconfirmed image keeps running even if it fails its checks. The staging code below refuses to touch the slot until the running image is confirmed.
+
+`boot_set_pending_multi(0, 1)` requests a permanent swap instead. The new image is then considered confirmed as soon as it boots, and there is no rollback.
+
+=== Confirming the running image
+
+Confirm only after the checks that matter for your product have passed, such as a self-test, a peripheral check, or a successful connection to the update server. If they fail, reset without confirming and MCUboot rolls back.
+
+[source,c]
+----
+#include "tx_api.h"
+#include "bootutil/bootutil_public.h"
+
+extern UINT app_self_test(VOID);
+extern VOID app_reset(VOID);
+
+VOID app_confirm_thread_entry(ULONG input)
+{
+    (VOID)input;
+
+    if (app_self_test() != TX_SUCCESS)
+    {
+        app_reset();
+        return;
+    }
+
+    if (boot_set_confirmed_multi(0) != 0)
+    {
+        app_reset();
+    }
+}
+----
+
+`app_self_test()` and `app_reset()` stand for the application's own checks and its reset routine, for example `NVIC_SystemReset()`. Calling `boot_set_confirmed_multi(0)` on an image that is already confirmed, including one programmed directly with a debugger, does nothing and returns 0.
+
+=== Staging an update
+
+The function below writes a signed image received by the application, for example over NetX Duo, into the secondary slot and requests a test swap. It checks three conditions before erasing the slot.
+
+* The primary slot must have confirmation recorded or an erased trailer, as with an initial image programmed directly. Staging is refused when the trailer indicates a test boot or contains unexpected values.
+* The buffer must start with a 512-byte MCUboot image header. The declared payload and protected TLV area must fit in the buffer and leave room for the regular TLV header.
+* The image must not be larger than the maximum image size for the layout.
+
+It erases the whole secondary slot, so no trailer from an earlier swap is left behind. It writes the image in multiples of the flash write alignment and pads the last block with the erased value, because signed images are not usually a multiple of 8 bytes long. It requests the swap only after the whole image is written.
+
+[source,c]
+----
+#include <stdint.h>
+#include <string.h>
+
+#include "bootutil/bootutil_public.h"
+#include "bootutil/image.h"
+#include "flash_map_backend/flash_map_backend.h"
+#include "sysflash/sysflash.h"
+
+#define APP_SLOT_SIZE        0x60000UL
+#define APP_SECTOR_SIZE      0x20000UL
+#define APP_MAX_IMG_SECTORS  128UL
+#define APP_FLASH_ALIGN      8UL
+#define APP_HEADER_SIZE      0x200U
+
+#define APP_TRAILER_SIZE \
+    (APP_MAX_IMG_SECTORS * 3UL * APP_FLASH_ALIGN + 4UL * APP_FLASH_ALIGN + 16UL)
+#define APP_TRAILER_SECTORS \
+    ((APP_TRAILER_SIZE + APP_SECTOR_SIZE - 1UL) / APP_SECTOR_SIZE)
+#define APP_MAX_IMAGE_SIZE \
+    (APP_SLOT_SIZE - (APP_TRAILER_SECTORS + 1UL) * APP_SECTOR_SIZE)
+
+typedef enum
+{
+    APP_UPDATE_OK = 0,
+    APP_UPDATE_BAD_ARGUMENT,
+    APP_UPDATE_NOT_CONFIRMED,
+    APP_UPDATE_BAD_IMAGE,
+    APP_UPDATE_TOO_LARGE,
+    APP_UPDATE_FLASH_ERROR
+} app_update_status_t;
+
+static int app_running_image_is_confirmed(void)
+{
+    struct boot_swap_state state;
+
+    if (boot_read_swap_state_by_id(FLASH_AREA_PRIMARY_ID, &state) != 0)
+    {
+        return -1;
+    }
+
+    return (state.magic == BOOT_MAGIC_GOOD && state.image_ok == BOOT_FLAG_SET) ||
+           (state.magic == BOOT_MAGIC_UNSET && state.image_ok == BOOT_FLAG_UNSET);
+}
+
+static app_update_status_t app_stage_update(const uint8_t *image, uint32_t size, int permanent)
+{
+    const struct flash_area *fa;
+    struct image_header hdr;
+    uint8_t tail[APP_FLASH_ALIGN];
+    uint32_t align;
+    uint32_t body;
+    uint32_t rest;
+    int confirmed;
+    app_update_status_t status = APP_UPDATE_FLASH_ERROR;
+
+    if (image == NULL || size < sizeof(hdr))
+    {
+        return APP_UPDATE_BAD_ARGUMENT;
+    }
+
+    confirmed = app_running_image_is_confirmed();
+    if (confirmed < 0)
+    {
+        return APP_UPDATE_FLASH_ERROR;
+    }
+    if (confirmed == 0)
+    {
+        return APP_UPDATE_NOT_CONFIRMED;
+    }
+
+    memcpy(&hdr, image, sizeof(hdr));
+    if (hdr.ih_magic != IMAGE_MAGIC ||
+        hdr.ih_hdr_size != APP_HEADER_SIZE ||
+        (uint64_t)hdr.ih_hdr_size + hdr.ih_img_size + hdr.ih_protect_tlv_size +
+        sizeof(struct image_tlv_info) > size)
+    {
+        return APP_UPDATE_BAD_IMAGE;
+    }
+    if (size > APP_MAX_IMAGE_SIZE)
+    {
+        return APP_UPDATE_TOO_LARGE;
+    }
+
+    if (flash_area_open(FLASH_AREA_SECONDARY_ID, &fa) != 0)
+    {
+        return APP_UPDATE_FLASH_ERROR;
+    }
+
+    align = flash_area_align(fa);
+    if (align == 0U || align > sizeof(tail) || (align & (align - 1U)) != 0U)
+    {
+        flash_area_close(fa);
+        return APP_UPDATE_FLASH_ERROR;
+    }
+
+    body = size & ~(align - 1U);
+    rest = size - body;
+
+    if (flash_area_erase(fa, 0, fa->fa_size) == 0 &&
+        (body == 0U || flash_area_write(fa, 0, image, body) == 0))
+    {
+        if (rest != 0U)
+        {
+            memset(tail, flash_area_erased_val(fa), sizeof(tail));
+            memcpy(tail, image + body, rest);
+        }
+
+        if ((rest == 0U || flash_area_write(fa, body, tail, align) == 0) &&
+            boot_set_pending_multi(0, permanent) == 0)
+        {
+            status = APP_UPDATE_OK;
+        }
+    }
+
+    flash_area_close(fa);
+    return status;
+}
+----
+
+This example delegates signature verification to MCUboot. If an image with a bad signature passes the staging checks, MCUboot rejects it at the next reset and keeps running the current image.
+
+`APP_TRAILER_SIZE` repeats MCUboot's trailer calculation for swap using move without encrypted images. If the layout, the write alignment, `MCUBOOT_MAX_IMG_SECTORS`, or the upgrade mode changes, these values must be updated with it.
+
+Erasing a 128 KB sector of internal flash takes a long time compared with a ThreadX time slice. Call `app_stage_update()` from a thread whose priority lets the rest of the system keep running, and keep the watchdog fed.
+
+== Power loss
+
+A reset while the image is being written leaves the secondary slot without a pending request. MCUboot ignores it and runs the current image, and the application can stage the update again.
+
+`boot_set_pending_multi()` writes several trailer fields. If power is lost after it writes the trailer magic but before it finishes, MCUboot treats the complete image as a test update. That image still has to be confirmed, so the rollback path stays the same.
+
+A reset during a swap, or during the swap back after an unconfirmed boot, is resumed from the swap status in the trailer on the next boot. On the host build, the swap was interrupted at each of its 396 flash operations and the swap back at each of its 401 operations, using an image of the maximum size. Every run recovered with the primary slot holding an exact copy of the expected image. Physical power loss on a board has not been tested.
+
+== References
+
+* link:https://github.com/mcu-tools/mcuboot/pull/2925[MCUboot pull request adding the ThreadX port]
+* link:https://docs.mcuboot.com/design.html[MCUboot design], including the image trailer and the swap algorithms
+* link:https://docs.mcuboot.com/imgtool.html[imgtool]
+* link:https://github.com/mcu-tools/mcuboot/blob/main/boot/bootutil/include/bootutil/bootutil_public.h[`bootutil_public.h`], which declares `boot_set_pending_multi()`, `boot_set_confirmed_multi()`, and `boot_read_swap_state_by_id()`
