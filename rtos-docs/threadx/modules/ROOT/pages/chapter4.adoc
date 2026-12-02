@@ -78,6 +78,7 @@ The Threadx API functions available to the application are as follows.
 * <<_tx_queue_flush,tx_queue_flush>>
 * <<_tx_queue_front_send,tx_queue_front_send>>
 * <<_tx_queue_info_get,tx_queue_info_get>>
+* <<_tx_queue_peek,tx_queue_peek>>
 * <<_tx_queue_performance_info_get,tx_queue_performance_info_get>>
 * <<_tx_queue_performance_system_info_get,tx_queue_performance_system_info_get>>
 * <<_tx_queue_prioritize,tx_queue_prioritize>>
@@ -2752,6 +2753,50 @@ successfully retrieved. */
 
 === See Also
 
+* <<Queue_Services,Queue Services>>
+
+== tx_queue_peek
+
+Inspect the next queue message
+
+=== Prototype
+
+[,c]
+----
+UINT tx_queue_peek(TX_QUEUE *queue_ptr, VOID *destination_ptr, ULONG wait_option);
+----
+
+=== Description
+
+This service copies the message that tx_queue_receive would return at the time of the call. It leaves the queue contents and suspension list unchanged. If the suspension list of a full queue starts with a thread waiting in tx_queue_front_send, the service copies that sender's message.
+
+The service is non-blocking. Another thread or an ISR can change which message will be received after the call returns.
+
+=== Parameters
+
+* _queue_ptr_ points to a previously created message queue.
+* _destination_ptr_ points to writable storage for one message of the queue's configured size.
+* _wait_option_ must be *TX_NO_WAIT*.
+
+=== Return Values
+
+* *TX_SUCCESS* (0x00) The message was copied.
+* *TX_QUEUE_EMPTY* (0x0A) The queue is empty.
+* *TX_QUEUE_ERROR* (0x09) Invalid message queue pointer.
+* *TX_PTR_ERROR* (0x03) Null destination pointer.
+* *TX_WAIT_ERROR* (0x04) The wait option differs from *TX_NO_WAIT*.
+
+=== Allowed From
+
+Initialization, threads, timers, and ISRs
+
+=== Preemption Possible
+
+No
+
+=== See Also
+
+* <<_tx_queue_receive,tx_queue_receive>>
 * <<Queue_Services,Queue Services>>
 
 == tx_queue_prioritize
