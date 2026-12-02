@@ -219,6 +219,9 @@ UINT     tx_queue_info_get(TX_QUEUE *queue_ptr, CHAR
             ULONG *suspended_count, TX_QUEUE
             **next_queue);
 
+UINT     tx_queue_peek(TX_QUEUE *queue_ptr,
+            VOID *destination_ptr, ULONG wait_option);
+
 UINT     tx_queue_performance_info_get(TX_QUEUE
             *queue_ptr,
             ULONG *messages_sent, ULONG
