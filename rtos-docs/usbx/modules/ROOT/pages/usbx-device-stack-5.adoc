@@ -1344,6 +1344,156 @@ The USB network stack needs to be activated only once and is not specific to CDC
 
 The CDC-ECM class will be recognized by MAC OS and Linux hosts. But there is no driver supplied by Windows to recognize CDC-ECM natively. Some commercial products do exist for Windows platforms and they supply their own .inf file. This file will need to be modified the same way as the CDC-ACM inf template to match the PID/VID of the USB network device.
 
+=== USB Device CDC-NCM Class
+
+The USB device CDC-NCM class allows a USB host system to communicate with the device as an Ethernet device. It implements the USB Communications Class Subclass Specification for Network Control Model Devices (NCM), revision 1.1. Unlike CDC-ECM, NCM packs several Ethernet frames into one NCM Transfer Block (NTB), which reduces the number of USB transfers for small frames.
+
+Windows 11, macOS and Linux include NCM host drivers, so no .inf file or third-party driver is needed.
+
+The class implements the NCM 1.0 function behavior that every NCM 1.0 or 1.1 host driver supports:
+
+* 16-bit NTBs (NTB-16) only, no 32-bit NTBs.
+* No CRC on the datagrams sent to the host. Datagrams with a CRC from the host are accepted.
+* No optional NCM capabilities (multicast and power management filters, network address and maximum datagram size changes, encapsulated commands).
+* The NETWORK_CONNECTION and CONNECTION_SPEED_CHANGE notifications are sent when the link state changes.
+
+The CDC-NCM function consists of a communication interface (class 0x02, subclass 0x0D) with an interrupt IN endpoint and a data interface (class 0x0A, protocol 0x01) with two alternate settings: alternate setting 0 without endpoints and alternate setting 1 with a bulk IN and a bulk OUT endpoint. An interface association descriptor groups both interfaces. The communication interface carries the header, union, Ethernet networking and NCM functional descriptors. An example of a full speed device framework is found below.
+
+[,c]
+----
+#define CONFIGURATION_TOTAL_LENGTH (9+8+9+5+5+13+6+7+9+9+7+7)
+
+unsigned char device_framework_full_speed[] = {
+
+    /* Device descriptor 18 bytes: composite device with interface association
+    0xEF bDeviceClass: miscellaneous
+    0x02 bDeviceSubclass: common class
+    0x01 bDeviceProtocol: interface association descriptor
+    idVendor & idProduct - https://www.linux-usb.org/usb.ids
+    */
+    0x12, 0x01, 0x00, 0x02, 0xEF, 0x02, 0x01, 0x40,
+    0x84, 0x84, 0x01, 0x00, 0x00, 0x01, 0x01, 0x02,
+    0x03, 0x01,
+
+    /* Configuration descriptor 9 bytes */
+    0x09, 0x02, LSB(CONFIGURATION_TOTAL_LENGTH), MSB(CONFIGURATION_TOTAL_LENGTH),
+    0x02, 0x01, 0x00, 0xC0, 0x32,
+
+    /* Interface association descriptor 8 bytes: CDC-NCM */
+    0x08, 0x0B, 0x00, 0x02, 0x02, 0x0D, 0x00, 0x00,
+
+    /* Communication interface descriptor 9 bytes */
+    0x09, 0x04, 0x00, 0x00, 0x01, 0x02, 0x0D, 0x00, 0x00,
+
+    /* Header functional descriptor 5 bytes: CDC 1.10 */
+    0x05, 0x24, 0x00, 0x10, 0x01,
+
+    /* Union functional descriptor 5 bytes */
+    0x05, 0x24, 0x06, 0x00, 0x01,
+
+    /* Ethernet networking functional descriptor 13 bytes: iMACAddress 4, wMaxSegmentSize 1514 */
+    0x0D, 0x24, 0x0F, 0x04, 0x00, 0x00, 0x00, 0x00, 0xEA, 0x05, 0x00, 0x00, 0x00,
+
+    /* NCM functional descriptor 6 bytes: NCM 1.0, no optional capabilities */
+    0x06, 0x24, 0x1A, 0x00, 0x01, 0x00,
+
+    /* Endpoint descriptor (Interrupt IN) 7 bytes */
+    0x07, 0x05, 0x83, 0x03, 0x10, 0x00, 0x10,
+
+    /* Data interface descriptor, alternate setting 0, no endpoints 9 bytes */
+    0x09, 0x04, 0x01, 0x00, 0x00, 0x0A, 0x00, 0x01, 0x00,
+
+    /* Data interface descriptor, alternate setting 1, 2 endpoints 9 bytes */
+    0x09, 0x04, 0x01, 0x01, 0x02, 0x0A, 0x00, 0x01, 0x00,
+
+    /* Endpoint descriptor (Bulk OUT) 7 bytes */
+    0x07, 0x05, 0x02, 0x02, 0x40, 0x00, 0x00,
+
+    /* Endpoint descriptor (Bulk IN) 7 bytes */
+    0x07, 0x05, 0x81, 0x02, 0x40, 0x00, 0x00
+};
+----
+
+For a high speed device framework the bulk endpoints use a maximum packet size of 512 bytes. Like CDC-ECM, the class requires a MAC address string descriptor. Its index is the iMACAddress field of the Ethernet networking functional descriptor.
+
+[,c]
+----
+unsigned char string_framework[] = {
+
+    /* Manufacturer string descriptor: Index 1 - "Eclipse ThreadX" */
+    0x09, 0x04, 0x01, 15,
+    'E', 'c', 'l', 'i', 'p', 's', 'e', ' ', 'T', 'h', 'r', 'e', 'a', 'd', 'X',
+
+    /* Product string descriptor: Index 2 - "NCM device" */
+    0x09, 0x04, 0x02, 10,
+    'N', 'C', 'M', ' ', 'd', 'e', 'v', 'i', 'c', 'e',
+
+    /* Serial Number string descriptor: Index 3 - "0001" */
+    0x09, 0x04, 0x03, 4,
+    '0', '0', '0', '1',
+
+    /* MAC Address string descriptor: Index 4 - "020000000001" */
+    0x09, 0x04, 0x04, 12,
+    '0', '2', '0', '0', '0', '0', '0', '0', '0', '0', '0', '1'
+};
+----
+
+The MAC address string descriptor holds the MAC address of the network interface on the host side. The local node ID in the class parameter is the MAC address of the device side; both addresses must be different.
+
+The initialization of the CDC-NCM class is as follows.
+
+[,c]
+----
+/* Set the parameters for callback when insertion/extraction of a CDC-NCM device. Set to NULL.*/
+cdc_ncm_parameter.ux_device_class_cdc_ncm_instance_activate = UX_NULL;
+cdc_ncm_parameter.ux_device_class_cdc_ncm_instance_deactivate = UX_NULL;
+
+/* Define the MAC address of the device. */
+cdc_ncm_parameter.ux_device_class_cdc_ncm_parameter_local_node_id[0] = 0x02;
+cdc_ncm_parameter.ux_device_class_cdc_ncm_parameter_local_node_id[1] = 0x00;
+cdc_ncm_parameter.ux_device_class_cdc_ncm_parameter_local_node_id[2] = 0x00;
+cdc_ncm_parameter.ux_device_class_cdc_ncm_parameter_local_node_id[3] = 0x00;
+cdc_ncm_parameter.ux_device_class_cdc_ncm_parameter_local_node_id[4] = 0x00;
+cdc_ncm_parameter.ux_device_class_cdc_ncm_parameter_local_node_id[5] = 0x02;
+
+/* Initialize the device CDC-NCM class. The class is registered on the communication interface. */
+status = ux_device_stack_class_register(_ux_system_device_class_cdc_ncm_name,
+    ux_device_class_cdc_ncm_entry, 1, 0, &cdc_ncm_parameter);
+----
+
+Both callbacks are optional and receive the class instance. The activation callback is called when the host selects alternate setting 1 of the data interface, the deactivation callback when the host selects alternate setting 0 or the device is disconnected.
+
+As with CDC-ECM, the application communicates with the USB Ethernet device through NetX Duo. The class uses the packet pool of the IP instance attached by the USBX network driver, so the application must initialize NetX Duo and the USB network driver as shown for CDC-ECM (`nx_system_initialize()` and `ux_network_driver_init()`) and create its IP instance with the USBX network driver `_ux_network_driver_entry`.
+
+The class creates three threads per instance at priority `UX_THREAD_PRIORITY_CLASS`: one for the bulk IN NTBs, one for the bulk OUT NTBs and one for the interrupt notifications. When the class is used for high network throughput, its threads should not run at a lower priority than the NetX Duo IP thread, otherwise frames and TCP acknowledgements wait until the application threads block.
+
+The following options configure the class. They can be defined in `ux_user.h` or on the compiler command line.
+
+[cols="1,2"]
+|===
+| Option | Description
+
+| *UX_DEVICE_CLASS_CDC_NCM_NTB_IN_MAX_SIZE*
+| Maximum size of the NTBs sent to the host (dwNtbInMaxSize). The NCM specification requires a host to select an IN NTB size of at least 2048 bytes, so the value must not be smaller. The default is 2048.
+
+| *UX_DEVICE_CLASS_CDC_NCM_NTB_OUT_MAX_SIZE*
+| Maximum size of the NTBs accepted from the host (dwNtbOutMaxSize). It must hold at least one NTB header, one datagram pointer table and one Ethernet frame of maximum size. The default is 2048.
+
+| *UX_DEVICE_CLASS_CDC_NCM_NTB_IN_MAX_DATAGRAMS*
+| Maximum number of datagrams packed into one NTB sent to the host. The default is 16.
+
+| *UX_DEVICE_CLASS_CDC_NCM_NTB_IN_AGGREGATE_MAX_LENGTH*
+| Maximum length of a datagram that is packed together with other datagrams into one NTB. Longer datagrams are sent in an NTB of their own. Some hosts, for example Windows, deliver the TCP segments of one NTB together and acknowledge them only after their delayed acknowledgement timer. A value such as 512 keeps bulk TCP transfers fast while small frames are still aggregated. The default is 1514, which aggregates all datagrams.
+
+| *UX_DEVICE_CLASS_CDC_NCM_PACKET_POOL_WAIT*
+| Timeout in milliseconds when allocating a NetX Duo packet for a received datagram. The default is 1000.
+
+| *UX_DEVICE_CLASS_CDC_NCM_PACKET_POOL_INST_WAIT*
+| Delay in milliseconds before retrying to get the NetX Duo packet pool of the IP instance. The default is 1000.
+|===
+
+The class is not available in standalone mode (`UX_DEVICE_STANDALONE`).
+
 == USB Device HID Class
 
 The USB device HID class allows for a USB host system to connect to a HID device with specific HID client capabilities.
