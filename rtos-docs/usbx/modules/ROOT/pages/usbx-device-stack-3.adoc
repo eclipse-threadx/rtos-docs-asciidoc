@@ -65,7 +65,8 @@ The CDC class is in charge of answering CDC class specific control requests and 
 
 * CDC-ACM: communicate with host as a serial device
 * CDC-ECM: communicate with host as an ethernet device
-Refer to USB Device CDC-ACM Class and USB Device CDC-ECM Class in Chapter 5 for more information.
+* CDC-NCM: communicate with host as an ethernet device, several frames per USB transfer
+Refer to USB Device CDC-ACM Class, USB Device CDC-ECM Class and USB Device CDC-NCM Class in Chapter 5 for more information.
 
 ==== HID Class
 
