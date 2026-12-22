@@ -26,9 +26,9 @@ Ports are grouped by architecture family. Single-core ports are covered first, f
 | Core | Toolchains
 
 | Cortex-M0 / M0+ | AC5, AC6, GNU, IAR, Keil
-| Cortex-M3       | AC5, AC6, GHS, GNU, IAR, Keil
-| Cortex-M4       | AC5, AC6, GHS, GNU, IAR, Keil
-| Cortex-M7       | AC5, AC6, GHS, GNU, IAR
+| Cortex-M3       | AC5, AC6, GNU, IAR, Keil
+| Cortex-M4       | AC5, AC6, GNU, IAR, Keil
+| Cortex-M7       | AC5, AC6, GNU, IAR
 | Cortex-M23      | AC6, GNU, IAR
 | Cortex-M33      | AC6, GNU, IAR
 | Cortex-M55      | AC6, GNU, IAR
@@ -42,13 +42,12 @@ The Cortex-M23, M33, M55 and M85 ports implement the ARMv8-M architecture, inclu
 |===
 | Core | Toolchains
 
-| Cortex-R4  | AC5, AC6, GHS, GNU, IAR
-| Cortex-R5  | AC5, AC6, GHS, GNU, IAR
-| Cortex-R7  | GHS
+| Cortex-R4  | AC5, AC6, GNU, IAR
+| Cortex-R5  | AC5, AC6, GNU, IAR
 | Cortex-R52 | GNU
 |===
 
-The Cortex-R4, R5 and R7 ports implement the ARMv7-R architecture. The
+The Cortex-R4 and R5 ports implement the ARMv7-R architecture. The
 Cortex-R52 port implements ARMv8-R in AArch32 state, and differs from them in
 ways that matter when writing board support; a ThreadX Modules port for it is
 maintained alongside the kernel port. See
@@ -59,10 +58,10 @@ xref:home:ROOT:cortex-r52-port.adoc[Cortex-R52 port] for both.
 |===
 | Core | Toolchains
 
-| Cortex-A5   | AC5, AC6, GHS, GNU, IAR
-| Cortex-A7   | AC5, AC6, GHS, GNU, IAR
-| Cortex-A8   | AC5, AC6, GHS, GNU, IAR
-| Cortex-A9   | AC5, AC6, GHS, GNU, IAR
+| Cortex-A5   | AC5, AC6, GNU, IAR
+| Cortex-A7   | AC5, AC6, GNU, IAR
+| Cortex-A8   | AC5, AC6, GNU, IAR
+| Cortex-A9   | AC5, AC6, GNU, IAR
 | Cortex-A12  | AC6, GNU
 | Cortex-A15  | AC6, GNU, IAR
 | Cortex-A17  | AC6, GNU
@@ -152,7 +151,7 @@ The following ports target symmetric multiprocessing configurations and are loca
 | Cortex-A53 SMP  | AC6, GNU
 | Cortex-A55 SMP  | AC6, GNU
 | Cortex-A57 SMP  | AC6, GNU
-| Cortex-A5x SMP  | AC6, GNU, Green Hills, IAR
+| Cortex-A5x SMP  | AC6, GNU, IAR
 | Cortex-A65 SMP  | AC6, GNU
 | Cortex-A65AE SMP| AC6, GNU
 | Cortex-A72 SMP  | AC6, GNU
@@ -164,7 +163,7 @@ The following ports target symmetric multiprocessing configurations and are loca
 | Cortex-A78 SMP  | AC6, GNU
 | Cortex-R8 SMP   | AC5
 | ARC HS SMP      | MetaWare
-| MIPS32 interAptiv SMP | GNU, Green Hills
+| MIPS32 interAptiv SMP | GNU
 |===
 
 == Simulation ports
@@ -181,5 +180,6 @@ These ports allow developers to run ThreadX on a host PC for development and tes
 == Notes
 
 * The information above reflects the state of the ThreadX repository at the time of writing. The authoritative source is always the set of directories under `ports/` and `ports_smp/` in the ThreadX source tree.
-* Toolchain abbreviations: *AC5* and *AC6* refer to ARM Compiler 5 and 6, *GHS* to Green Hills Software, *GNU* to the GNU toolchain (GCC/Binutils), *IAR* to the IAR C/C++ Compiler, *Keil* to the Keil MDK toolchain, *CCS* to Texas Instruments Code Composer Studio, *CC-RX* to the Renesas CC-RX compiler, *MetaWare* to the Synopsys MetaWare toolchain, *XCC* to the Cadence Xtensa C/C++ Compiler, and *Clang* to the LLVM/Clang toolchain.
+* Toolchain abbreviations: *AC5* and *AC6* refer to ARM Compiler 5 and 6, *GNU* to the GNU toolchain (GCC/Binutils), *IAR* to the IAR C/C++ Compiler, *Keil* to the Keil MDK toolchain, *CCS* to Texas Instruments Code Composer Studio, *CC-RX* to the Renesas CC-RX compiler, *MetaWare* to the Synopsys MetaWare toolchain, *XCC* to the Cadence Xtensa C/C++ Compiler, and *Clang* to the LLVM/Clang toolchain.
+* The Arm ports provide the kernel sources and a library build. Not every port includes a runnable example. Where there is none, supply the startup code, exception vectors, interrupt controller driver, periodic timer and linker script for your target.
 * Historical ports for architectures no longer present in this repository (for example Analog Devices SHARC/Blackfin, Infineon TriCore, Microchip PIC/SAM, Renesas SH/V850, Intel x86/NIOS II, Xilinx MicroBlaze/PowerPC) may be available in archived branches or from the original Express Logic distribution, but are not maintained as part of the current Eclipse ThreadX source tree.
