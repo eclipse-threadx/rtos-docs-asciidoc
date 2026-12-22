@@ -252,6 +252,10 @@ NOTE: That services allowed from timers may not be allowed from ISRs and thus mi
 * *TX_TIMER_THREAD_PRIORITY* : Defines the priority of the internal ThreadX SMP system timer thread. The default value is priority 0--the highest priority in ThreadX SMP. The default value is defined in *_tx_port.h._*
 * *TX_TIMER_THREAD_STACK_SIZE* : Defines the stack size (in bytes) of the internal ThreadX SMP system timer thread. This thread processes all thread sleep requests as well as all service call timeouts. In addition, all application timer callback routines are invoked from this context. The default value is port-specific and is found in *_tx_port.h._*
 
+=== Safety-critical configuration
+
+ThreadX SMP supports the same xref:chapter2.adoc#safety-critical-configuration[safety-critical build checks and exception options] as the single-core kernel.
+
 == ThreadX SMP Version ID
 
 The ThreadX SMP version ID can be found in the *_readme_threadx.txt_* file. This file also contains a version history of the corresponding port. Application software can obtain the ThreadX SMP version by examining the global string *__tx_version_id._*
