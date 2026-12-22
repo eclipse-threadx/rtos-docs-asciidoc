@@ -32,12 +32,12 @@ Under the "Allowed From" heading, "Initialization" means from *_tx_application_d
 * <<_lx_nand_flash_open,lx_nand_flash_open>>
 * <<_lx_nand_flash_page_ecc_check,lx_nand_flash_page_ecc_check>>
 * <<_lx_nand_flash_page_ecc_compute,lx_nand_flash_page_ecc_compute>>
-* <<lx_nand_flash_page_read,lx_nand_flash_page_read>>
-* <<lx_nand_flash_page_release,lx_nand_flash_page_release>>
-* <<lx_nand_flash_page_write,lx_nand_flash_page_write>>
-* <<lx_nand_flash_pages_read,lx_nand_flash_pages_read>>
-* <<lx_nand_flash_pages_release,lx_nand_flash_pages_release>>
-* <<lx_nand_flash_pages_write,lx_nand_flash_pages_write>>
+* <<_lx_nand_flash_page_read,lx_nand_flash_page_read>>
+* <<_lx_nand_flash_page_release,lx_nand_flash_page_release>>
+* <<_lx_nand_flash_page_write,lx_nand_flash_page_write>>
+* <<_lx_nand_flash_pages_read,lx_nand_flash_pages_read>>
+* <<_lx_nand_flash_pages_release,lx_nand_flash_pages_release>>
+* <<_lx_nand_flash_pages_write,lx_nand_flash_pages_write>>
 
 == lx_nand_flash_close
 
