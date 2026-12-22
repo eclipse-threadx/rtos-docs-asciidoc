@@ -2239,7 +2239,7 @@ This service draws text on the canvas with specified alignment style.
 === Return Values
 
 * *GX_SUCCESS* (0x00) Successful text draw.
-* *GX_FAILURE* (0x1E) Failed text draw.
+* *GX_FAILURE* (0x10) Failed text draw.
 * *GX_INVALID_FONT* (0x16) Brush font is not set.
 * GX_CALLER_ERROR (0x11) Invalid caller of this function.
 * GX_PTR_ERROR (0x07) Invalid pointer.
@@ -3904,7 +3904,7 @@ This service draws text on the canvas. This API, while still supported, is depre
 === Return Values
 
 * *GX_SUCCESS* (0x00) Successful text draw.
-* *GX_FAILURE* (0x1E) Failed text draw.
+* *GX_FAILURE* (0x10) Failed text draw.
 * *GX_INVALID_STRING_LENGTH* (0x34) Invalid string length.
 * GX_CALLER_ERROR (0x11) Invalid caller of this function.
 * GX_PTR_ERROR (0x07) Invalid pointer.
@@ -3958,7 +3958,7 @@ This service draws text on the canvas.
 === Return Values
 
 * *GX_SUCCESS* (0x00) Successful text draw.
-* *GX_FAILURE* (0x1E) Failed text draw.
+* *GX_FAILURE* (0x10) Failed text draw.
 * *GX_INVALID_FONT* (0x16) Invalid font.
 * GX_CALLER_ERROR (0x11) Invalid caller of this function.
 * GX_PTR_ERROR (0x07) Invalid pointer.
@@ -18336,7 +18336,7 @@ Create widget defined in Studio generated specifications file
 
 [,C]
 ----
-UINT *gx_studio_named_widget_create(
+UINT gx_studio_named_widget_create(
     char *name,
     GX_WIDGET *parent,
     GX_WIDGET **new_widget);
@@ -18357,7 +18357,7 @@ This API function is used to create top-level screens using the screen name spec
 === Return Values
 
 * *GX_SUCCESS* (0x00) Successful.
-* *GX_FAILURE* (0x11) Named widget could not be found.
+* *GX_FAILURE* (0x10) Named widget could not be found.
 
 === Allowed From
 
@@ -18367,8 +18367,7 @@ Initialization and threads
 
 [,C]
 ----
-/* Create the widget named "child_popup",
-   which is a child of the top-level screen "main_screen". */
+/* Create the top-level screen "main_menu" and attach it to the root window. */
 
 GX_WIDGET *menu_screen;
 
@@ -18391,10 +18390,10 @@ Configure display defined in GUIX Studio project
 
 [,C]
 ----
-UINT *gx_studio_display_configure(
+UINT gx_studio_display_configure(
     USHORT display,
     UINT (*driver)(GX_DISPLAY *),
-    USHORT language,
+    GX_UBYTE language,
     USHORT theme,
     GX_WINDOW_ROOT **return_root);
 ----
@@ -18403,20 +18402,25 @@ UINT *gx_studio_display_configure(
 
 This service initializes a GX_DISPLAY so that it is ready for use. This function consolidates the functions to initialize a GX_DISPLAY control block, create a canvas to fit the display, and create a root window for the canvas. This function also installs the language and resource theme requested after the display has been initialized.
 
-This function consolidates the programming effort most commonly required to prepare a display for use. The function invokes the gx_display_create(), gx_display_color_table_set, gx_display_font_table_set, gx_display_pixelmap_table_set, gx_system_language_table_set, gx_system_active_language_set, gx_system_scroll_appearance_set, gx_canvas_create, and gx_window_root_create functions, all or some of which would otherwise be required by the application program.
+This function consolidates the programming effort most commonly required to prepare a display for use. The function invokes the gx_display_create, gx_display_color_table_set, gx_display_font_table_set, gx_display_pixelmap_table_set, gx_system_scroll_appearance_set, gx_display_language_table_set_ext, gx_display_active_language_set, gx_canvas_create, and gx_window_root_create functions, all or some of which would otherwise be required by the application program.
+
+For a project that targets GUIX 6.5.3 or later, the function first checks the display, theme and language indexes against their tables, then stops at the first of these services that does not return GX_SUCCESS and returns its status. Objects created before the failure remain created, so calling the function again for the same display returns GX_ALREADY_CREATED when error checking is enabled. The function that GUIX Studio generates for earlier GUIX versions always returns GX_SUCCESS.
 
 === Parameters
 
 * _display_: Index into the display table, which corresponds to the display definitions in the Studio project file.
 * _driver_: pointer to display driver initialization function. This function is invoked to initialize the indirect function pointers of the GX_DISPLAY control block, as well as perform any required hardware setup.
 * _language_: initial language table index.
-* _language_: initial theme index.
-* _root_: pointer to variable in which to return root window address, or GX_NULL.
+* _theme_: initial theme index.
+* _return_root_: pointer to variable in which to return root window address, or GX_NULL. For a project that targets GUIX 6.5.3 or later, it is written only when the function returns GX_SUCCESS.
 
 === Return Values
 
 * *GX_SUCCESS* (0x00) Successful.
-* *GX_FAILURE* (0x11) Display could not be initialized.
+* *GX_INVALID_VALUE* (0x22) Display, theme or language index past the end of its table.
+* *GX_SYSTEM_ERROR* (0xFE) Display driver setup failed.
+* *GX_ALREADY_CREATED* (0x13) Display already created.
+* Any other status returned by the services that the function invokes.
 
 === Allowed From
 
@@ -18426,10 +18430,7 @@ Initialization and threads
 
 [,C]
 ----
-/* Create the widget named "child_popup", which is a child of the
-   top-level screen "main_screen". */
-
-GX_WIDGET *menu_screen;
+/* Configure the main display with the English language and the default theme. */
 
 status = gx_studio_display_configure(MAIN_DISPLAY,
     my_driver_setup, LANGUAGE_ENGLISH, DEFAULT_THEME, GX_NULL);
@@ -25586,7 +25587,7 @@ This service moves focus to the next sibling widget in the linked list of widget
 === Return Values
 
 * *GX_SUCCESS* (0x00) focus was moved.
-* *GX_FAILURE* (0x00) focus was not moved.
+* *GX_FAILURE* (0x10) focus was not moved.
 * GX_PTR_ERROR (0x07) Invalid widget pointer.
 * GX_CALLER_ERROR (0x11) Invalid caller of this function.
 * GX_INVALID_WIDGET (0x12) Invalid widget.
@@ -25631,7 +25632,7 @@ This service moves focus to the previous widget in the navigation order.
 === Return Values
 
 * *GX_SUCCESS* (0x00) focus was moved.
-* *GX_FAILURE* (0x00) focus was not moved.
+* *GX_FAILURE* (0x10) focus was not moved.
 
 === Allowed From
 
@@ -27977,7 +27978,7 @@ This service finds the root window for the specified widget.
 === Return Values
 
 * *GX_SUCCESS* (0x00) Successful root window find.
-* *GX_FAILURE* (0x00) Root window not exist.
+* *GX_FAILURE* (0x10) Root window not exist.
 * GX_PTR_ERROR (0x07) Invalid pointer.
 * GX_INVALID_WIDGET (0x12) Widget not valid.
 
