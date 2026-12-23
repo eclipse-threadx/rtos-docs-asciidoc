@@ -226,7 +226,7 @@ On networks where there is more than one DHCP Server, the DHCP Client accepts th
 
 == ARP Probes
 
-The DHCP Client can send ARP probes after receiving a DHCP address to check whether another host already uses it. This is recommended by RFC 2131 and is particularly useful when multiple DHCP servers are present. With *NX_DHCP_CLIENT_SEND_ARP_PROBE* enabled, the client waits before its first probe, sends the configured number of probes, then continues to check for conflicts for *NX_DHCP_ARP_ANNOUNCE_WAIT* after the final probe. It enters the Bound state only when that wait expires without a conflict. If a conflict is detected, the client sends a DECLINE message to the server and restarts from the INIT state.
+The DHCP Client can send ARP probes after receiving a DHCP address to check whether another host already uses it. This is recommended by RFC 2131 and is particularly useful when multiple DHCP servers are present. With *NX_DHCP_CLIENT_SEND_ARP_PROBE* enabled, the client waits a random time of up to *NX_DHCP_ARP_PROBE_WAIT*, then sends the configured number of probes and checks for conflicts between them. It enters the Bound state as soon as it has sent the final probe, without waiting for a response to it. If a conflict is detected before then, the client sends a DECLINE message to the server and restarts from the INIT state.
 
 == BOOTP Protocol
 
@@ -427,7 +427,6 @@ User configurable DHCP options in _nxd_dhcp_client.h_ allow the host application
 * *NX_DHCP_ARP_PROBE_MIN*: Defines the minimum variation in the interval between sending ARP probes. The value is defaulted to 1 second.
 * *NX_DHCP_ARP_PROBE_MAX*: Defines the maximum variation in the interval between sending ARP probes. The value is defaulted to 2 seconds.
 * *NX_DHCP_ARP_PROBE_NUM*: Defines the number of ARP probes sent for determining if the IP address assigned by the DHCP server is already in use. The value is defaulted to 3 probes.
-* *NX_DHCP_ARP_ANNOUNCE_WAIT*: Defines the wait after the final ARP probe before the client uses the address. The default is two seconds (2 * NX_IP_PERIODIC_RATE), as specified by RFC 5227. The value must be greater than zero.
 * *NX_DHCP_RESTART_WAIT*: Defines the length of time the DHCP Client waits to restart DHCP if the IP address assigned to the DHCP Client is already in use. The value is defaulted to 10 seconds.
 * *NX_DHCP_CLIENT_MAX_RECORDS*: Specifies the maximum number of interface records to save to the DHCP Client instance. A DHCP Client interface record is a record of the DHCP Client running on a specific interface. The default value is set as physical interfaces count(NX_MAX_PHYSICAL_INTERFACES).
 * *NX_DHCP_CLIENT_SEND_MAX_DHCP_MESSAGE_OPTION*: Defined, this enables the DHCP Client to send maximum DHCP message size option. By default, this option is disabled.
