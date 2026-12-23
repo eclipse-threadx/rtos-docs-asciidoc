@@ -3645,6 +3645,8 @@ UINT tx_thread_create(
 
 This service creates an application thread that starts execution at the specified task entry function. The stack, priority, preemption-threshold, and time-slice are among the attributes specified by the input parameters. In addition, the initial execution state of the thread is also specified.
 
+When *TX_ENABLE_STACK_CHECKING* is defined, ThreadX reserves part of the stack area for overflow detection: _stack_size_ is rounded down to a whole number of ULONGs and reduced by one ULONG, and when _stack_start_ is not ULONG-aligned, the start is rounded up and the size reduced by one more ULONG.
+
 === Parameters
 
 * _thread_ptr_: Pointer to a thread control block.
