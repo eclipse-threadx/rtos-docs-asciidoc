@@ -1,6 +1,6 @@
 #!/bin/bash
 ##############################################################################
-# Copyright (C) 2026 Eclipse ThreadX Project Contributors
+# Copyright (C) 2026 Eclipse ThreadX contributors
 #
 # This program and the accompanying materials are made available under the
 # terms of the MIT License which is available at
