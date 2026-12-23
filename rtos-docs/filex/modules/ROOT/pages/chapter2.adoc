@@ -150,7 +150,7 @@ The following list describes each configuration option in detail:
 | Specifies the number of sectors that can be represented in the FAT update map. The default value is 256, but this can be overridden with a command-line define. Larger values help reduce unneeded updates of secondary FAT sectors.
 
 | FX_FAT32_FORCE_RECOUNT
-| Defined, FileX recounts free clusters from the FAT whenever a FAT32 volume is opened, even when its FSInfo count appears valid and its clean-shutdown markers are clear. By default, FileX uses a plausible FSInfo count on a clean volume and recounts when the FAT or boot-sector dirty marker is set. A recount updates a valid FSInfo sector's count and next-free hint when writable media is closed, but it does not repair other FAT corruption or clear a dirty marker that was already set before the volume was opened.
+| Defined, FileX counts the free clusters from the FAT every time a FAT32 volume is opened. This detects a stale FSInfo count that nothing else reveals, but makes opening a large volume slower. By default, FileX uses the FSInfo count when it is plausible and the volume was shut down cleanly. It recounts when the FAT or the boot sector marks the volume as not cleanly shut down, or when the first FAT sector can't be read. When writable media is flushed or closed, FileX writes a corrected count and next-free hint to a valid FSInfo sector. FileX does not repair other FAT corruption or clear a marker that was set before the volume was opened, so it recounts such a volume on every open until another tool clears the marker.
 
 | FX_MAX_FAT_CACHE
 | Specifies the number of entries in the internal FAT cache. The default value is 16, but this can be overridden with a command-line define. All values must be a power of 2.
