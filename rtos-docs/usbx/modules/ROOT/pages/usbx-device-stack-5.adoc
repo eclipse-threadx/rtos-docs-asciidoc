@@ -1492,6 +1492,8 @@ The following options configure the class. They can be defined in `ux_user.h` or
 | Delay in milliseconds before retrying to get the NetX Duo packet pool of the IP instance. The default is 1000.
 |===
 
+The endpoint buffers must be large enough for the class. `UX_SLAVE_REQUEST_CONTROL_MAX_LENGTH` must be at least 28 bytes. When the device stack owns the endpoint buffers (`UX_DEVICE_ENDPOINT_BUFFER_OWNER` is 0, the default), `UX_SLAVE_REQUEST_DATA_MAX_LENGTH` must also be at least as large as both NTB sizes, 2048 bytes by default. Otherwise `ux_device_stack_class_register()` returns `UX_FUNCTION_NOT_SUPPORTED`.
+
 The class is not available in standalone mode (`UX_DEVICE_STANDALONE`).
 
 == USB Device HID Class
