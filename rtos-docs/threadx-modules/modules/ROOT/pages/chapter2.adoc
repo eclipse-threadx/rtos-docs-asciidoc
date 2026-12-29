@@ -654,3 +654,9 @@ Building a module is dependent on the tool chain being used. See xref:appendix.a
 * Building the module application
 
 Each module is required to have a *txm_module_preamble* (setup specifically for the module) and the module library (for example, *_txm.a_*).
+
+=== Matching configuration options
+
+Build the ThreadX library, the Module Manager, the module library and the module application with the same ThreadX configuration options. Some options add or remove members of the ThreadX control blocks, so they change the size of objects such as *TX_THREAD*. Examples are *TX_EXECUTION_PROFILE_ENABLE*, *TX_THREAD_ENABLE_PERFORMANCE_INFO*, *TX_DISABLE_NOTIFY_CALLBACKS* and *TX_ENABLE_POINTER_CONTEXT*.
+
+If the options differ, a module can load and start, but its requests to create the affected objects fail because the control block sizes do not match. For example, when only the resident code is built with *TX_EXECUTION_PROFILE_ENABLE*, *_tx_thread_create_* returns *TXM_MODULE_INVALID_MEMORY* (0xF4) in a memory-protected module and *TX_THREAD_ERROR* (0x0E) in a module without memory protection.
