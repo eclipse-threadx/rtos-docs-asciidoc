@@ -282,6 +282,9 @@ The following sections list the configuration options available in NetX Duo. Gen
 | NX_DISABLE_RX_SIZE_CHECKING
 | Defined, disables the size checking on received packets.
 
+| NX_ENABLE_IP_MUTEX_INHERIT
+| Defined, creates the IP protection mutex with priority inheritance, so a lower-priority thread that holds it runs at the priority of the highest thread waiting for it, such as the IP helper thread. This bounds priority inversion when application threads of different priorities share an IP instance. Not supported with ThreadX SMP; NetX Duo reports a build error if both are defined. By default this option is not defined.
+
 | NX_ENABLE_IP_RAW_PACKET_FILTER
 | Defined, enables the IP raw packet receive filter functionality. Applications requiring more control over the type of raw IP packets to be received can use this feature. The IP raw packet filter feature also supports the raw socket operation in the BSD compatibility layer. By default this option is not defined.
 
