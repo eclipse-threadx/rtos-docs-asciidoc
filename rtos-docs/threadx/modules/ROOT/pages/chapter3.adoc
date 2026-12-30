@@ -894,7 +894,7 @@ If the timer tick rate is 10ms, application timers may expire up to 10ms early. 
 
 === Timer Execution
 
-Application timers execute in the order they become active. For example, if three timers are created with the same expiration value and activated, their corresponding expiration functions are guaranteed to execute in the order they were activated.
+Application timers that expire at the same time execute in the order they were activated, provided that none of them was activated for more than 32 ticks. For example, if three timers are created with the same expiration value and activated during the same timer tick, their corresponding expiration functions execute in the order they were activated, whatever that value is. However, a timer activated for more than 32 ticks can run after a shorter timer that was activated later and expires at the same time.
 
 === Creating Application Timers
 

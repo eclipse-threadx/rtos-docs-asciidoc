@@ -4945,7 +4945,7 @@ UINT tx_timer_activate(TX_TIMER *timer_ptr);
 
 === Description
 
-This service activates the specified application timer. The expiration routines of timers that expire at the same time are executed in the order they were activated.
+This service activates the specified application timer. The expiration routines of timers that expire at the same time are executed in the order they were activated, provided that none of these timers was activated for more than 32 ticks. A timer activated for more than 32 ticks can run after a shorter timer that was activated later and expires at the same time.
 
 NOTE: _An expired one-shot timer must be reset via_ *_tx_timer_change_* _before it can be activated again._
 
