@@ -5,7 +5,8 @@
   "scripts": {
     "build:html": "antora --fetch antora-playbook.yml",
     "build:pdf": "antora --fetch antora-pdf-playbook.yml",
-    "copy:pdf": "node scripts/copy-pdfs.js"
+    "copy:pdf": "node scripts/copy-pdfs.js",
+    "test": "node --test scripts/test-copy-pdfs.js"
   },
   "dependencies": {
     "@antora/cli": "^3.2.0",
